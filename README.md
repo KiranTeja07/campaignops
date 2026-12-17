@@ -1,8 +1,20 @@
 # CampaignOps: enterprise campaign management platform
 
+[![CI](https://github.com/KiranTeja07/campaignops/actions/workflows/ci.yml/badge.svg)](https://github.com/KiranTeja07/campaignops/actions/workflows/ci.yml)
+
 CampaignOps handles marketing campaign requests from first draft to completion. Requesters fill in a **dynamic form** for the campaign type. The system then **routes the request to approver groups using configurable rules** and moves it through a multi-stage workflow (Draft → Submitted → Approved → In progress → Completed). Every action lands in an **append-only audit trail**, and stage changes send **notifications through Kafka**.
 
 **Stack:** Angular 19 (TypeScript, Reactive Forms, Router, RxJS) · Java 17, Spring Boot 3.5, Spring Security (JWT) · PostgreSQL 16 · Apache Kafka (transactional outbox) · Docker, Kubernetes (kustomize), AWS (EKS, RDS, MSK, ECR, ALB, Secrets Manager) · GitHub Actions.
+
+## Demo
+
+A requester submits a dynamic-form request, two approver groups sign off in order, the owner runs it to completion, and an admin previews the routing rules. Every step lands in the audit trail.
+
+![CampaignOps demo](docs/demo/campaignops-demo.gif)
+
+▶ [Full-speed video with captions (MP4, 72 s)](docs/demo/campaignops-demo.mp4). To re-record it, run `DEMO=1 npx playwright test demo` in `frontend/` against a freshly seeded stack.
+
+## Screenshots
 
 | Campaigns | New request with live approval route |
 |---|---|
