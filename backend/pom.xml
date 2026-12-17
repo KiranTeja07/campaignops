@@ -20,6 +20,8 @@
     <properties>
         <java.version>17</java.version>
         <springdoc.version>2.8.9</springdoc.version>
+        <!-- Docker Engine 29+ rejects the API version negotiated by 1.21.3 (Boot 3.5.7's default) -->
+        <testcontainers.version>1.21.4</testcontainers.version>
         <eval.groups>evaluation</eval.groups>
     </properties>
 
