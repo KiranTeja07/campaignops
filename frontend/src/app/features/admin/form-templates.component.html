@@ -1,0 +1,136 @@
+<div class="page-head">
+  <div>
+    <h1>Campaign types</h1>
+    <p class="muted">Each type defines the dynamic form requesters fill in. Changes bump the version; existing campaigns keep their data.</p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="newTemplate()">+ New type</button>
+</div>
+
+@if (flash()) { <p class="alert alert-success" role="status">{{ flash() }}</p> }
+
+<div class="two-col narrow-left">
+  <nav class="card list-nav" aria-label="Campaign types">
+    @for (t of templates(); track t.code) {
+      <button type="button" class="list-item" [class.selected]="selected()?.code === t.code" (click)="select(t)">
+        <strong>{{ t.name }}</strong>
+        <small class="muted">{{ t.code }} · v{{ t.version }} · {{ t.fields.length }} fields{{ t.active ? '' : ' · inactive' }}</small>
+      </button>
+    }
+  </nav>
+
+  @if (editing()) {
+    <form class="card form" [formGroup]="form" (ngSubmit)="save()" novalidate data-testid="template-form">
+      <h2>{{ selected() ? 'Edit ' + selected()!.name : 'New campaign type' }}</h2>
+      <div class="grid-2">
+        <label class="field">
+          <span>Code *</span>
+          <input formControlName="code" placeholder="DIRECT_MAIL" />
+          @if (form.controls.code.touched && form.controls.code.invalid) { <small class="error">UPPER_SNAKE_CASE, 2–40 characters</small> }
+        </label>
+        <label class="field"><span>Name *</span><input formControlName="name" /></label>
+      </div>
+      <label class="field"><span>Description</span><input formControlName="description" /></label>
+      <label class="checkbox"><input type="checkbox" formControlName="active" /> Active (available for new requests)</label>
+
+      <h3>Fields</h3>
+      <div formArrayName="fields" class="field-editor">
+        @for (g of fields.controls; track g; let i = $index) {
+          <fieldset [formGroupName]="i" class="field-row" [attr.data-testid]="'field-row-' + i">
+            <legend>
+              Field {{ i + 1 }}
+              <span class="row-tools">
+                <button type="button" class="btn btn-ghost btn-sm" (click)="move(i, -1)" [disabled]="i === 0" aria-label="Move up">↑</button>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="move(i, 1)" [disabled]="i === fields.length - 1" aria-label="Move down">↓</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" (click)="removeField(i)">Remove</button>
+              </span>
+            </legend>
+            <div class="grid-3">
+              <label class="field">
+                <span>Key *</span>
+                <input formControlName="key" placeholder="sendVolume" />
+                @if (g.controls['key'].touched && g.controls['key'].invalid) { <small class="error">camelCase, starts with a letter</small> }
+              </label>
+              <label class="field">
+                <span>Label *</span>
+                <input formControlName="label" />
+                @if (g.controls['label'].touched && g.controls['label'].invalid) { <small class="error">Required, max 80 characters</small> }
+              </label>
+              <label class="field">
+                <span>Type</span>
+                <select formControlName="type">
+                  @for (t of fieldTypes; track t) { <option [value]="t">{{ t | humanize }}</option> }
+                </select>
+              </label>
+            </div>
+            @if (usesOptions(i)) {
+              <label class="field"><span>Options (comma separated)</span><input formControlName="options" placeholder="NEW_CUSTOMERS, LOYAL" /></label>
+            }
+            @if (usesRange(i)) {
+              <div class="grid-2">
+                <label class="field"><span>Min</span><input type="number" formControlName="min" /></label>
+                <label class="field"><span>Max</span><input type="number" formControlName="max" /></label>
+              </div>
+            }
+            @if (usesText(i)) {
+              <div class="grid-2">
+                <label class="field"><span>Max length</span><input type="number" min="1" formControlName="maxLength" /></label>
+                <label class="field"><span>Regex pattern</span><input formControlName="pattern" placeholder="^[A-Z0-9]+$" /></label>
+              </div>
+            }
+            <div class="grid-2">
+              <label class="field"><span>Placeholder</span><input formControlName="placeholder" /></label>
+              <label class="field"><span>Help text</span><input formControlName="helpText" /></label>
+            </div>
+            <label class="checkbox"><input type="checkbox" formControlName="required" /> Required to submit</label>
+          </fieldset>
+        }
+      </div>
+      <button type="button" class="btn" (click)="addField()">+ Add field</button>
+
+      @if (error()) {
+        <div class="alert alert-error" role="alert">
+          {{ error() }}
+          @for (m of fieldErrors(); track m) { <div>• {{ m }}</div> }
+        </div>
+      }
+      <div class="actions">
+        <button type="button" class="btn btn-ghost" (click)="cancel()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save type' }}</button>
+      </div>
+    </form>
+  } @else {
+    @if (selected(); as t) {
+    <section class="card">
+      <div class="page-head">
+        <div>
+          <h2>{{ t.name }}</h2>
+          <p class="muted">{{ t.description }}</p>
+          <p class="small muted">{{ t.code }} · version {{ t.version }} · {{ t.active ? 'active' : 'inactive' }}</p>
+        </div>
+        <button type="button" class="btn" (click)="startEdit(t)">Edit</button>
+      </div>
+      <table class="table compact">
+        <thead><tr><th>Key</th><th>Label</th><th>Type</th><th>Required</th><th>Constraints</th></tr></thead>
+        <tbody>
+          @for (f of t.fields; track f.key) {
+            <tr>
+              <td class="mono">{{ f.key }}</td>
+              <td>{{ f.label }}</td>
+              <td>{{ f.type | humanize }}</td>
+              <td>{{ f.required ? 'Yes' : '' }}</td>
+              <td class="small">
+                @if (f.options?.length) { {{ f.options!.join(', ') }} }
+                @if (f.min != null || f.max != null) { {{ f.min ?? '−∞' }} – {{ f.max ?? '∞' }} }
+                @if (f.maxLength) { ≤ {{ f.maxLength }} chars }
+                @if (f.pattern) { <code>{{ f.pattern }}</code> }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </section>
+    } @else {
+      <section class="card"><p class="muted">Select a campaign type to see its fields, or create a new one.</p></section>
+    }
+  }
+</div>

@@ -1,0 +1,127 @@
+<div class="page-head">
+  <div>
+    <h1>Campaigns</h1>
+    <p class="muted">Every campaign request, where it is in the workflow and who it is waiting on.</p>
+  </div>
+  @if (canRequest) {
+    <a routerLink="/campaigns/new" class="btn btn-primary">+ New request</a>
+  }
+</div>
+
+@if (summary(); as s) {
+  <section class="stat-grid" aria-label="Summary">
+    <button type="button" class="stat" [class.selected]="!filters.value.status" (click)="filterByStatus('')">
+      <span class="stat-value">{{ s.total }}</span>
+      <span class="stat-label">All campaigns</span>
+    </button>
+    @for (st of ['SUBMITTED', 'APPROVED', 'IN_PROGRESS', 'COMPLETED']; track st) {
+      <button
+        type="button"
+        class="stat stat-{{ st.toLowerCase() }}"
+        [class.selected]="filters.value.status === st"
+        (click)="filterByStatus($any(st))"
+      >
+        <span class="stat-value">{{ count($any(st)) }}</span>
+        <span class="stat-label">{{ st | humanize }}</span>
+      </button>
+    }
+    @if (s.awaitingMyApproval > 0) {
+      <a routerLink="/approvals" class="stat stat-attention">
+        <span class="stat-value">{{ s.awaitingMyApproval }}</span>
+        <span class="stat-label">Awaiting my approval</span>
+      </a>
+    }
+  </section>
+}
+
+<form class="filters card" [formGroup]="filters" role="search">
+  <input class="grow" type="search" formControlName="q" placeholder="Search title or reference…" aria-label="Search" data-testid="search" />
+  <select formControlName="status" aria-label="Status">
+    <option value="">All statuses</option>
+    @for (s of statuses; track s) {
+      <option [value]="s">{{ s | humanize }}</option>
+    }
+  </select>
+  <select formControlName="type" aria-label="Campaign type">
+    <option value="">All types</option>
+    @for (t of templates(); track t.code) {
+      <option [value]="t.code">{{ t.name }}</option>
+    }
+  </select>
+  <select formControlName="region" aria-label="Region">
+    <option value="">All regions</option>
+    @for (r of regions; track r) {
+      <option [value]="r">{{ r }}</option>
+    }
+  </select>
+  <label class="checkbox"><input type="checkbox" formControlName="mine" /> Mine only</label>
+  <button type="button" class="btn btn-ghost" (click)="clearFilters()">Clear</button>
+</form>
+
+@if (error()) {
+  <p class="alert alert-error" role="alert">{{ error() }}</p>
+}
+
+<div class="card table-card" [class.is-loading]="loading()">
+  <table class="table" data-testid="campaign-table">
+    <thead>
+      <tr>
+        <th><button type="button" class="th-sort" (click)="sortBy('reference')">Ref {{ sortIndicator('reference') }}</button></th>
+        <th><button type="button" class="th-sort" (click)="sortBy('title')">Campaign {{ sortIndicator('title') }}</button></th>
+        <th><button type="button" class="th-sort" (click)="sortBy('status')">Status {{ sortIndicator('status') }}</button></th>
+        <th>Owner</th>
+        <th><button type="button" class="th-sort" (click)="sortBy('startDate')">Dates {{ sortIndicator('startDate') }}</button></th>
+        <th class="num"><button type="button" class="th-sort" (click)="sortBy('budget')">Budget {{ sortIndicator('budget') }}</button></th>
+        <th>Progress</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of page()?.content ?? []; track c.id) {
+        <tr>
+          <td><a [routerLink]="['/campaigns', c.id]" class="mono">{{ c.reference }}</a></td>
+          <td>
+            <a [routerLink]="['/campaigns', c.id]" class="strong">{{ c.title }}</a>
+            <div class="muted small">{{ c.typeName }} · {{ c.region }} · {{ c.priority | humanize }}</div>
+          </td>
+          <td>
+            <app-status-badge [status]="c.status" />
+            @if (c.pendingApprovalGroups.length) {
+              <div class="muted small">Waiting on {{ c.pendingApprovalGroups.join(', ') }}</div>
+            }
+          </td>
+          <td>{{ c.ownerName }}</td>
+          <td class="nowrap small">
+            @if (c.startDate) {
+              {{ c.startDate | date: 'MMM d' }} – {{ c.endDate | date: 'MMM d, y' }}
+            } @else {
+              <span class="muted">Not set</span>
+            }
+          </td>
+          <td class="num">{{ c.budget | currency: 'USD' : 'symbol' : '1.0-0' }}</td>
+          <td>
+            <div class="progress" role="progressbar" [attr.aria-valuenow]="c.progress" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" [style.width.%]="c.progress"></div>
+            </div>
+            <span class="small muted">{{ c.progress }}%</span>
+          </td>
+        </tr>
+      } @empty {
+        @if (!loading()) {
+          <tr>
+            <td colspan="7" class="empty">No campaigns match these filters.</td>
+          </tr>
+        }
+      }
+    </tbody>
+  </table>
+
+  @if (page(); as p) {
+    @if (p.totalPages > 1) {
+      <nav class="pager" aria-label="Pagination">
+        <button type="button" class="btn btn-ghost" [disabled]="p.page === 0" (click)="goTo(p.page - 1)">‹ Prev</button>
+        <span class="muted">Page {{ p.page + 1 }} of {{ p.totalPages }} · {{ p.totalElements }} campaigns</span>
+        <button type="button" class="btn btn-ghost" [disabled]="p.page + 1 >= p.totalPages" (click)="goTo(p.page + 1)">Next ›</button>
+      </nav>
+    }
+  }
+</div>

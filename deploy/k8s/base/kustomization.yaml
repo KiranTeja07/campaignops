@@ -1,0 +1,42 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: campaignops
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: campaignops
+    includeSelectors: false
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - kafka.yaml
+  - backend.yaml
+  - frontend.yaml
+  - ingress.yaml
+
+configMapGenerator:
+  - name: backend-config
+    literals:
+      - SPRING_PROFILES_ACTIVE=prod
+      - DB_URL=jdbc:postgresql://postgres:5432/campaignops
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - MESSAGING_MODE=KAFKA
+      - SEED_DEMO_DATA=true
+      - CORS_ALLOWED_ORIGINS=http://campaignops.local
+      - DB_POOL_SIZE=10
+
+# Demo credentials for a local cluster (kind/minikube). Real environments replace this secret
+# (see overlays/aws, which syncs it from AWS Secrets Manager).
+secretGenerator:
+  - name: backend-secrets
+    literals:
+      - DB_USERNAME=campaignops
+      - DB_PASSWORD=campaignops
+      - JWT_SECRET=k8s-demo-secret-change-me-it-must-be-32-bytes-or-more
+
+images:
+  - name: campaignops/backend
+    newTag: latest
+  - name: campaignops/frontend
+    newTag: latest

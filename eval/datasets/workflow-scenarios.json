@@ -1,0 +1,169 @@
+{
+  "description": "End-to-end workflow scenarios. Each step lists the expected HTTP status and the campaign status afterwards. expectedAudit is the exact audit action sequence; expectedNotifications is the exact multiset of recipient:type pairs for the campaign.",
+  "scenarios": [
+    {
+      "id": "W01",
+      "name": "Single approver, full lifecycle",
+      "campaign": { "owner": "alice", "typeCode": "EMAIL", "budget": 10000, "region": "NA", "priority": "LOW", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "maria", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" },
+        { "actor": "alice", "action": "START", "expectHttp": 200, "expectStatus": "IN_PROGRESS" },
+        { "actor": "alice", "action": "UPDATE_PROGRESS", "progress": 50, "expectHttp": 200, "expectStatus": "IN_PROGRESS" },
+        { "actor": "alice", "action": "COMPLETE", "expectHttp": 200, "expectStatus": "COMPLETED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVED", "STARTED", "PROGRESS_UPDATED", "COMPLETED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:CAMPAIGN_APPROVED",
+        "bob:CAMPAIGN_STARTED", "maria:CAMPAIGN_STARTED", "bob:CAMPAIGN_COMPLETED", "maria:CAMPAIGN_COMPLETED"
+      ]
+    },
+    {
+      "id": "W02",
+      "name": "Sequential then parallel approvals; step 2 cannot jump the queue",
+      "campaign": { "owner": "ravi", "typeCode": "PROMOTION", "budget": 120000, "region": "EU", "priority": "HIGH", "form": "valid" },
+      "steps": [
+        { "actor": "ravi", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "carol", "action": "APPROVE", "expectHttp": 403, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "carol", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "dave", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVAL_GRANTED", "APPROVAL_GRANTED", "APPROVED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED",
+        "ravi:APPROVAL_PROGRESS", "carol:APPROVAL_REQUESTED", "dave:APPROVAL_REQUESTED",
+        "ravi:APPROVAL_PROGRESS", "ravi:CAMPAIGN_APPROVED"
+      ]
+    },
+    {
+      "id": "W03",
+      "name": "Rejection needs a comment; reopen and resubmit starts round 2",
+      "campaign": { "owner": "alice", "typeCode": "EVENT", "budget": 20000, "region": "EU", "priority": "MEDIUM", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "maria", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "dave", "action": "REJECT", "expectHttp": 400, "expectStatus": "SUBMITTED" },
+        { "actor": "dave", "action": "REJECT", "comment": "Consent wording missing", "expectHttp": 200, "expectStatus": "REJECTED" },
+        { "actor": "alice", "action": "REOPEN", "expectHttp": 200, "expectStatus": "DRAFT" },
+        { "actor": "alice", "action": "SUBMIT", "comment": "Consent wording added", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "dave", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "REJECTED", "REOPENED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVAL_GRANTED", "APPROVED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:APPROVAL_PROGRESS", "dave:APPROVAL_REQUESTED",
+        "alice:CAMPAIGN_REJECTED",
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:APPROVAL_PROGRESS", "dave:APPROVAL_REQUESTED",
+        "alice:CAMPAIGN_APPROVED"
+      ]
+    },
+    {
+      "id": "W04",
+      "name": "Segregation of duties: approver cannot approve own campaign",
+      "campaign": { "owner": "bob", "typeCode": "SOCIAL_MEDIA", "budget": 5000, "region": "NA", "priority": "LOW", "form": "valid" },
+      "steps": [
+        { "actor": "bob", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 403, "expectStatus": "SUBMITTED" },
+        { "actor": "maria", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVED"],
+      "expectedNotifications": ["maria:APPROVAL_REQUESTED", "bob:CAMPAIGN_APPROVED"]
+    },
+    {
+      "id": "W05",
+      "name": "Illegal transitions are refused and leave no trace",
+      "campaign": { "owner": "alice", "typeCode": "EMAIL", "budget": 1000, "region": "NA", "priority": "LOW", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "START", "expectHttp": 409, "expectStatus": "DRAFT" },
+        { "actor": "alice", "action": "COMPLETE", "expectHttp": 409, "expectStatus": "DRAFT" },
+        { "actor": "maria", "action": "APPROVE", "expectHttp": 409, "expectStatus": "DRAFT" },
+        { "actor": "ravi", "action": "SUBMIT", "expectHttp": 403, "expectStatus": "DRAFT" },
+        { "actor": "alice", "action": "CANCEL", "expectHttp": 200, "expectStatus": "CANCELLED" },
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 409, "expectStatus": "CANCELLED" }
+      ],
+      "expectedAudit": ["CREATED", "CANCELLED"],
+      "expectedNotifications": []
+    },
+    {
+      "id": "W06",
+      "name": "Incomplete dynamic form cannot be submitted",
+      "campaign": { "owner": "alice", "typeCode": "PROMOTION", "budget": 1000, "region": "NA", "priority": "LOW", "form": "incomplete" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 400, "expectStatus": "DRAFT" }
+      ],
+      "expectedAudit": ["CREATED"],
+      "expectedNotifications": []
+    },
+    {
+      "id": "W07",
+      "name": "Three-step executive path; admin starts on behalf of owner",
+      "campaign": { "owner": "ravi", "typeCode": "EVENT", "budget": 300000, "region": "NA", "priority": "CRITICAL", "form": "valid" },
+      "steps": [
+        { "actor": "ravi", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "carol", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "erin", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" },
+        { "actor": "admin", "action": "START", "expectHttp": 200, "expectStatus": "IN_PROGRESS" },
+        { "actor": "ravi", "action": "COMPLETE", "expectHttp": 200, "expectStatus": "COMPLETED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVAL_GRANTED", "APPROVAL_GRANTED", "APPROVED", "STARTED", "COMPLETED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED",
+        "ravi:APPROVAL_PROGRESS", "carol:APPROVAL_REQUESTED",
+        "ravi:APPROVAL_PROGRESS", "erin:APPROVAL_REQUESTED",
+        "ravi:CAMPAIGN_APPROVED",
+        "ravi:CAMPAIGN_STARTED", "bob:CAMPAIGN_STARTED", "maria:CAMPAIGN_STARTED", "carol:CAMPAIGN_STARTED", "erin:CAMPAIGN_STARTED",
+        "bob:CAMPAIGN_COMPLETED", "maria:CAMPAIGN_COMPLETED", "carol:CAMPAIGN_COMPLETED", "erin:CAMPAIGN_COMPLETED"
+      ]
+    },
+    {
+      "id": "W08",
+      "name": "Cancelling mid-approval notifies pending and past approvers",
+      "campaign": { "owner": "alice", "typeCode": "EVENT", "budget": 10000, "region": "EU", "priority": "MEDIUM", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "admin", "action": "CANCEL", "comment": "Budget freeze", "expectHttp": 200, "expectStatus": "CANCELLED" },
+        { "actor": "dave", "action": "APPROVE", "expectHttp": 409, "expectStatus": "CANCELLED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "CANCELLED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:APPROVAL_PROGRESS", "dave:APPROVAL_REQUESTED",
+        "alice:CAMPAIGN_CANCELLED", "bob:CAMPAIGN_CANCELLED", "maria:CAMPAIGN_CANCELLED", "dave:CAMPAIGN_CANCELLED"
+      ]
+    },
+    {
+      "id": "W09",
+      "name": "Approvers outside the routed groups are refused",
+      "campaign": { "owner": "alice", "typeCode": "EMAIL", "budget": 2000, "region": "NA", "priority": "LOW", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "carol", "action": "APPROVE", "expectHttp": 403, "expectStatus": "SUBMITTED" },
+        { "actor": "erin", "action": "REJECT", "comment": "Not my call", "expectHttp": 403, "expectStatus": "SUBMITTED" },
+        { "actor": "bob", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVED"],
+      "expectedNotifications": ["bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:CAMPAIGN_APPROVED"]
+    },
+    {
+      "id": "W10",
+      "name": "Progress bounds and owner-only completion",
+      "campaign": { "owner": "alice", "typeCode": "EMAIL", "budget": 3000, "region": "NA", "priority": "LOW", "form": "valid" },
+      "steps": [
+        { "actor": "alice", "action": "SUBMIT", "expectHttp": 200, "expectStatus": "SUBMITTED" },
+        { "actor": "maria", "action": "APPROVE", "expectHttp": 200, "expectStatus": "APPROVED" },
+        { "actor": "alice", "action": "START", "expectHttp": 200, "expectStatus": "IN_PROGRESS" },
+        { "actor": "alice", "action": "UPDATE_PROGRESS", "progress": 150, "expectHttp": 400, "expectStatus": "IN_PROGRESS" },
+        { "actor": "alice", "action": "UPDATE_PROGRESS", "progress": 30, "expectHttp": 200, "expectStatus": "IN_PROGRESS" },
+        { "actor": "carol", "action": "COMPLETE", "expectHttp": 403, "expectStatus": "IN_PROGRESS" },
+        { "actor": "alice", "action": "COMPLETE", "expectHttp": 200, "expectStatus": "COMPLETED" }
+      ],
+      "expectedAudit": ["CREATED", "SUBMITTED", "APPROVAL_GRANTED", "APPROVED", "STARTED", "PROGRESS_UPDATED", "COMPLETED"],
+      "expectedNotifications": [
+        "bob:APPROVAL_REQUESTED", "maria:APPROVAL_REQUESTED", "alice:CAMPAIGN_APPROVED",
+        "bob:CAMPAIGN_STARTED", "maria:CAMPAIGN_STARTED", "bob:CAMPAIGN_COMPLETED", "maria:CAMPAIGN_COMPLETED"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+<a routerLink="/campaigns" class="back">‹ Campaigns</a>
+
+@if (campaign(); as c) {
+  <div class="page-head">
+    <div>
+      <p class="mono muted">{{ c.reference }} · {{ c.typeName }}</p>
+      <h1 data-testid="campaign-title">{{ c.title }}</h1>
+      <app-status-badge [status]="c.status" />
+      @if (c.submissionRound > 1) { <span class="muted small"> · Round {{ c.submissionRound }}</span> }
+    </div>
+    @if (c.editable) {
+      <a [routerLink]="['/campaigns', c.id, 'edit']" class="btn">Edit draft</a>
+    }
+  </div>
+
+  <app-workflow-stepper [status]="c.status" [reached]="reached()" />
+
+  @if (flash()) {
+    <p class="alert alert-success" role="status">{{ flash() }}</p>
+  }
+
+  <div class="two-col">
+    <div class="stack">
+      <section class="card">
+        <h2>Overview</h2>
+        <dl class="facts">
+          <div><dt>Owner</dt><dd>{{ c.ownerName }}</dd></div>
+          <div><dt>Budget</dt><dd>{{ c.budget | currency: 'USD' : 'symbol' : '1.0-0' }}</dd></div>
+          <div><dt>Region</dt><dd>{{ c.region }}</dd></div>
+          <div><dt>Priority</dt><dd>{{ c.priority | humanize }}</dd></div>
+          <div>
+            <dt>Dates</dt>
+            <dd>
+              @if (c.startDate) { {{ c.startDate | date: 'mediumDate' }} – {{ c.endDate | date: 'mediumDate' }} } @else { <span class="muted">Not set</span> }
+            </dd>
+          </div>
+          <div>
+            <dt>Progress</dt>
+            <dd>
+              <div class="progress wide"><div class="progress-bar" [style.width.%]="c.progress"></div></div>
+              <span class="small">{{ c.progress }}%</span>
+            </dd>
+          </div>
+        </dl>
+        @if (c.description) { <p class="description">{{ c.description }}</p> }
+        @if (formEntries().length) {
+          <h3>{{ c.typeName }} details</h3>
+          <dl class="facts">
+            @for (e of formEntries(); track e.label) {
+              <div><dt>{{ e.label }}</dt><dd>{{ e.value }}</dd></div>
+            }
+          </dl>
+        }
+      </section>
+
+      <section class="card">
+        <h2>Approvals</h2>
+        @for (r of rounds(); track r.round) {
+          @if (rounds().length > 1) { <h3 class="muted small">Round {{ r.round }}</h3> }
+          <table class="table compact">
+            <thead><tr><th>Step</th><th>Group</th><th>Rule</th><th>Status</th><th>Decision</th></tr></thead>
+            <tbody>
+              @for (t of r.tasks; track t.id) {
+                <tr [class.active-row]="t.active">
+                  <td>{{ t.stepOrder }}</td>
+                  <td><strong>{{ t.approverGroup }}</strong></td>
+                  <td class="small">{{ t.ruleName }}</td>
+                  <td>
+                    <app-status-badge [status]="t.status" />
+                    @if (t.active) { <span class="small muted"> · awaiting</span> }
+                  </td>
+                  <td class="small">
+                    @if (t.decidedBy) {
+                      {{ t.decidedBy }} · {{ t.decidedAt | date: 'MMM d, HH:mm' }}
+                      @if (t.comment) { <div class="muted">“{{ t.comment }}”</div> }
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @empty {
+          <p class="muted">
+            {{ c.status === 'DRAFT' ? 'Approvers are assigned when the request is submitted.' : 'No approvals were needed for this campaign.' }}
+          </p>
+        }
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card" data-testid="actions">
+        <h2>Actions</h2>
+        @if (c.availableActions.length === 0) {
+          <p class="muted">Nothing for you to do here right now.</p>
+        } @else if (!pendingAction()) {
+          <div class="action-buttons">
+            @for (a of c.availableActions; track a) {
+              <button type="button" class="btn {{ actionClass(a) }}" (click)="choose(a)" [attr.data-testid]="'action-' + a">
+                {{ labels[a] }}
+              </button>
+            }
+          </div>
+        } @else {
+          <form [formGroup]="actionForm" (ngSubmit)="confirm()" class="action-confirm">
+            <h3>{{ labels[pendingAction()!] }}</h3>
+            @if (pendingAction() === 'UPDATE_PROGRESS') {
+              <label class="field">
+                <span>Progress: {{ actionForm.controls.progress.value }}%</span>
+                <input type="range" min="0" max="100" step="5" formControlName="progress" data-testid="progress" />
+              </label>
+            }
+            <label class="field">
+              <span>Comment{{ pendingAction() === 'REJECT' ? ' (required)' : ' (optional)' }}</span>
+              <textarea formControlName="comment" rows="3" maxlength="2000" data-testid="comment"
+                [placeholder]="pendingAction() === 'REJECT' ? 'Explain what needs to change' : ''"></textarea>
+              @if (actionForm.controls.comment.touched && actionForm.controls.comment.hasError('required')) {
+                <small class="error">A comment is required when rejecting</small>
+              }
+            </label>
+            @if (actionError()) { <p class="alert alert-error" role="alert">{{ actionError() }}</p> }
+            <div class="actions">
+              <button type="button" class="btn btn-ghost" (click)="cancelAction()" [disabled]="busy()">Back</button>
+              <button type="submit" class="btn {{ actionClass(pendingAction()!) || 'btn-primary' }}" [disabled]="busy()" data-testid="confirm">
+                {{ busy() ? 'Working…' : 'Confirm' }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+
+      <section class="card">
+        <h2>Audit history</h2>
+        <ol class="timeline" data-testid="audit">
+          @for (e of audit(); track e.id) {
+            <li>
+              <div class="timeline-head">
+                <strong>{{ e.action | humanize }}</strong>
+                <span class="muted small">{{ e.occurredAt | date: 'MMM d, y, HH:mm:ss' }}</span>
+              </div>
+              <div class="small">
+                by {{ e.actor }}
+                @if (e.fromStatus && e.toStatus && e.fromStatus !== e.toStatus) {
+                  · {{ e.fromStatus | humanize }} → {{ e.toStatus | humanize }}
+                }
+              </div>
+              @if (e.comment) { <div class="small">“{{ e.comment }}”</div> }
+              @if (e.details) { <div class="small muted">{{ detailsText(e.details) }}</div> }
+            </li>
+          }
+        </ol>
+      </section>
+    </div>
+  </div>
+} @else if (loadError()) {
+  <p class="alert alert-error" role="alert">{{ loadError() }}</p>
+} @else if (loading()) {
+  <p class="muted">Loading…</p>
+}

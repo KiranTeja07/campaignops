@@ -1,0 +1,50 @@
+# eksctl create cluster -f deploy/aws/eksctl-cluster.yaml
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: campaignops
+  region: ap-south-1
+  version: "1.31"
+
+iam:
+  withOIDC: true
+  serviceAccounts:
+    - metadata:
+        name: aws-load-balancer-controller
+        namespace: kube-system
+      wellKnownPolicies:
+        awsLoadBalancerController: true
+    - metadata:
+        name: external-secrets
+        namespace: external-secrets
+      attachPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - secretsmanager:GetSecretValue
+              - secretsmanager:DescribeSecret
+            Resource: "arn:aws:secretsmanager:*:*:secret:campaignops/*"
+
+managedNodeGroups:
+  - name: general
+    instanceTypes: ["t3.large"]
+    minSize: 2
+    desiredCapacity: 2
+    maxSize: 4
+    privateNetworking: true
+    volumeSize: 30
+
+addons:
+  - name: vpc-cni
+  - name: coredns
+  - name: kube-proxy
+  - name: aws-ebs-csi-driver
+    wellKnownPolicies:
+      ebsCSIController: true
+  - name: metrics-server
+
+cloudWatch:
+  clusterLogging:
+    enableTypes: ["api", "audit"]

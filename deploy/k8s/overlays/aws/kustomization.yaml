@@ -1,0 +1,70 @@
+# EKS deployment: Amazon RDS (PostgreSQL) + Amazon MSK instead of in-cluster stateful sets,
+# credentials synced from AWS Secrets Manager, images from ECR, traffic through an ALB.
+# deploy/aws/setup.sh fills in the <PLACEHOLDERS> and applies this overlay.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - cluster-secret-store.yaml
+  - external-secret.yaml
+
+patches:
+  - path: ingress-alb.yaml
+  - target: { kind: Deployment, name: backend }
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/envFrom/1/secretRef/name
+        value: backend-secrets-aws
+  # Managed services replace the in-cluster database and broker.
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: { name: postgres }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: postgres }
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata: { name: kafka }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: kafka }
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: { name: kafka-headless }
+  # Demo credentials from the base are replaced by backend-secrets-aws (external-secret.yaml).
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata: { name: backend-secrets }
+
+configMapGenerator:
+  - name: backend-config
+    behavior: merge
+    literals:
+      - DB_URL=jdbc:postgresql://<RDS_ENDPOINT>:5432/campaignops?sslmode=require
+      - KAFKA_BOOTSTRAP_SERVERS=<MSK_TLS_BOOTSTRAP_BROKERS>
+      - SPRING_KAFKA_SECURITY_PROTOCOL=SSL
+      - APP_MESSAGING_REPLICATIONFACTOR=3
+      - CORS_ALLOWED_ORIGINS=https://<APP_DOMAIN>
+      # Public demo environment: keep the seeded demo accounts. Set to false for real tenants.
+      - SEED_DEMO_DATA=true
+
+images:
+  - name: campaignops/backend
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/campaignops-backend
+    newTag: latest
+  - name: campaignops/frontend
+    newName: <AWS_ACCOUNT_ID>.dkr.ecr.<AWS_REGION>.amazonaws.com/campaignops-frontend
+    newTag: latest

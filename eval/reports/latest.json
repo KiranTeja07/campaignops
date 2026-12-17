@@ -1,0 +1,241 @@
+{
+  "generatedAt" : "2026-12-17T14:25:27.869353Z",
+  "target" : "embedded (H2, in-process messaging)",
+  "passed" : true,
+  "metrics" : {
+    "routingAccuracy" : 1.0,
+    "workflowStepConformance" : 1.0,
+    "workflowScenarioPassRate" : 1.0,
+    "auditCompleteness" : 1.0,
+    "auditChainIntegrity" : 1.0,
+    "notificationPrecision" : 1.0,
+    "notificationRecall" : 1.0,
+    "listLatencyP95Ms" : 22.07,
+    "transitionLatencyP95Ms" : 45.831,
+    "notificationDeliveryP95Ms" : 950.343
+  },
+  "gates" : [ {
+    "metric" : "routingAccuracy",
+    "threshold" : ">= 1.0",
+    "actual" : 1.0,
+    "passed" : true
+  }, {
+    "metric" : "workflowStepConformance",
+    "threshold" : ">= 1.0",
+    "actual" : 1.0,
+    "passed" : true
+  }, {
+    "metric" : "auditCompleteness",
+    "threshold" : ">= 1.0",
+    "actual" : 1.0,
+    "passed" : true
+  }, {
+    "metric" : "notificationPrecision",
+    "threshold" : ">= 1.0",
+    "actual" : 1.0,
+    "passed" : true
+  }, {
+    "metric" : "notificationRecall",
+    "threshold" : ">= 1.0",
+    "actual" : 1.0,
+    "passed" : true
+  }, {
+    "metric" : "listLatencyP95Ms",
+    "threshold" : "<= 200.0",
+    "actual" : 22.07,
+    "passed" : true
+  }, {
+    "metric" : "transitionLatencyP95Ms",
+    "threshold" : "<= 250.0",
+    "actual" : 45.831,
+    "passed" : true
+  }, {
+    "metric" : "notificationDeliveryP95Ms",
+    "threshold" : "<= 3000.0",
+    "actual" : 950.343,
+    "passed" : true
+  } ],
+  "latencyMs" : {
+    "GET /api/approvals/inbox" : {
+      "count" : 50,
+      "p50" : 13.976,
+      "p95" : 23.695,
+      "p99" : 44.584,
+      "max" : 44.584
+    },
+    "GET /api/campaigns" : {
+      "count" : 100,
+      "p50" : 14.644,
+      "p95" : 22.07,
+      "p99" : 24.754,
+      "max" : 26.42
+    },
+    "GET /api/campaigns/{id}" : {
+      "count" : 99,
+      "p50" : 15.842,
+      "p95" : 27.854,
+      "p99" : 44.607,
+      "max" : 44.607
+    },
+    "GET /api/campaigns/{id}/audit" : {
+      "count" : 10,
+      "p50" : 12.75,
+      "p95" : 39.081,
+      "p99" : 39.081,
+      "max" : 39.081
+    },
+    "POST /api/approval-rules/preview" : {
+      "count" : 30,
+      "p50" : 11.489,
+      "p95" : 15.505,
+      "p99" : 34.629,
+      "max" : 34.629
+    },
+    "POST /api/campaigns" : {
+      "count" : 10,
+      "p50" : 28.157,
+      "p95" : 99.371,
+      "p99" : 99.371,
+      "max" : 99.371
+    },
+    "POST /api/campaigns/{id}/transitions" : {
+      "count" : 49,
+      "p50" : 27.54,
+      "p95" : 45.831,
+      "p99" : 80.097,
+      "max" : 80.097
+    }
+  },
+  "notificationDeliveryMs" : {
+    "count" : 8,
+    "p50" : 136.424,
+    "p95" : 950.343,
+    "p99" : 950.343,
+    "max" : 950.343
+  },
+  "routing" : {
+    "cases" : 30,
+    "correct" : 30,
+    "accuracy" : 1.0,
+    "perGroup" : {
+      "EXECUTIVE" : {
+        "precision" : 1.0,
+        "recall" : 1.0
+      },
+      "FINANCE" : {
+        "precision" : 1.0,
+        "recall" : 1.0
+      },
+      "LEGAL" : {
+        "precision" : 1.0,
+        "recall" : 1.0
+      },
+      "MARKETING" : {
+        "precision" : 1.0,
+        "recall" : 1.0
+      }
+    },
+    "failures" : [ ]
+  },
+  "workflows" : {
+    "scenarios" : 10,
+    "steps" : 49,
+    "stepConformance" : 1.0,
+    "scenarioPassRate" : 1.0,
+    "auditCompleteness" : 1.0,
+    "auditChainIntegrity" : 1.0,
+    "notificationPrecision" : 1.0,
+    "notificationRecall" : 1.0,
+    "results" : [ {
+      "id" : "W01",
+      "name" : "Single approver, full lifecycle",
+      "campaignId" : 10,
+      "passed" : true,
+      "steps" : 5,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W02",
+      "name" : "Sequential then parallel approvals; step 2 cannot jump the queue",
+      "campaignId" : 11,
+      "passed" : true,
+      "steps" : 5,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W03",
+      "name" : "Rejection needs a comment; reopen and resubmit starts round 2",
+      "campaignId" : 12,
+      "passed" : true,
+      "steps" : 8,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W04",
+      "name" : "Segregation of duties: approver cannot approve own campaign",
+      "campaignId" : 13,
+      "passed" : true,
+      "steps" : 3,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W05",
+      "name" : "Illegal transitions are refused and leave no trace",
+      "campaignId" : 14,
+      "passed" : true,
+      "steps" : 6,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W06",
+      "name" : "Incomplete dynamic form cannot be submitted",
+      "campaignId" : 15,
+      "passed" : true,
+      "steps" : 1,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W07",
+      "name" : "Three-step executive path; admin starts on behalf of owner",
+      "campaignId" : 16,
+      "passed" : true,
+      "steps" : 6,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W08",
+      "name" : "Cancelling mid-approval notifies pending and past approvers",
+      "campaignId" : 17,
+      "passed" : true,
+      "steps" : 4,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W09",
+      "name" : "Approvers outside the routed groups are refused",
+      "campaignId" : 18,
+      "passed" : true,
+      "steps" : 4,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    }, {
+      "id" : "W10",
+      "name" : "Progress bounds and owner-only completion",
+      "campaignId" : 19,
+      "passed" : true,
+      "steps" : 7,
+      "stepFailures" : [ ],
+      "auditMatch" : true,
+      "auditChainIntact" : true
+    } ]
+  }
+}

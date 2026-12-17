@@ -1,0 +1,10 @@
+{
+  "routingAccuracy": 1.0,
+  "workflowStepConformance": 1.0,
+  "auditCompleteness": 1.0,
+  "notificationPrecision": 1.0,
+  "notificationRecall": 1.0,
+  "listLatencyP95Ms": 200,
+  "transitionLatencyP95Ms": 250,
+  "notificationDeliveryP95Ms": 3000
+}

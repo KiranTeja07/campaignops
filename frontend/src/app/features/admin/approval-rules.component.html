@@ -1,0 +1,133 @@
+<div class="page-head">
+  <div>
+    <h1>Approval rules</h1>
+    <p class="muted">
+      A campaign is routed to every group whose rule matches. Empty conditions match anything. Lower steps approve first;
+      groups on the same step approve in parallel.
+    </p>
+  </div>
+  <button type="button" class="btn btn-primary" (click)="newRule()">+ New rule</button>
+</div>
+
+@if (error() && !showForm()) {
+  <p class="alert alert-error" role="alert">{{ error() }}</p>
+}
+
+<div class="two-col">
+  <div class="card table-card">
+    <table class="table" data-testid="rules-table">
+      <thead><tr><th>Step</th><th>Group</th><th>Rule</th><th>Applies when</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        @for (r of rules(); track r.id) {
+          <tr [class.muted]="!r.active">
+            <td>{{ r.stepOrder }}</td>
+            <td><strong>{{ r.approverGroup }}</strong></td>
+            <td>{{ r.name }}@if (r.description) { <div class="muted small">{{ r.description }}</div> }</td>
+            <td class="small">
+              @for (c of conditions(r); track c) { <div>{{ c }}</div> }
+            </td>
+            <td><span class="badge" [class.badge-approved]="r.active">{{ r.active ? 'Active' : 'Inactive' }}</span></td>
+            <td class="nowrap">
+              <button type="button" class="btn btn-ghost btn-sm" (click)="edit(r)">Edit</button>
+              <button type="button" class="btn btn-danger-ghost btn-sm" (click)="remove(r)">Delete</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="empty">No rules. Every submission will be approved automatically.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="stack">
+    @if (showForm()) {
+      <form class="card form" [formGroup]="form" (ngSubmit)="save()" novalidate data-testid="rule-form">
+        <h2>{{ editingId() ? 'Edit rule' : 'New rule' }}</h2>
+        <label class="field"><span>Name *</span><input formControlName="name" /></label>
+        <label class="field"><span>Description</span><input formControlName="description" /></label>
+        <div class="grid-2">
+          <label class="field"><span>Step *</span><input type="number" min="1" max="10" formControlName="stepOrder" /></label>
+          <label class="field">
+            <span>Approver group *</span>
+            <input formControlName="approverGroup" list="known-groups" placeholder="e.g. FINANCE" />
+            <datalist id="known-groups">
+              @for (g of groups(); track g) { <option [value]="g"></option> }
+            </datalist>
+            @if (form.controls.approverGroup.touched && form.controls.approverGroup.hasError('pattern')) {
+              <small class="error">Use UPPER_SNAKE_CASE</small>
+            }
+          </label>
+        </div>
+        <fieldset>
+          <legend>Campaign types <small class="muted">(none = any)</small></legend>
+          <div class="option-group">
+            @for (t of templates(); track t.code) {
+              <label class="checkbox"><input type="checkbox" [checked]="has('campaignTypes', t.code)" (change)="toggle('campaignTypes', t.code, $any($event.target).checked)" /> {{ t.name }}</label>
+            }
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Regions <small class="muted">(none = any)</small></legend>
+          <div class="option-group">
+            @for (r of regions; track r) {
+              <label class="checkbox"><input type="checkbox" [checked]="has('regions', r)" (change)="toggle('regions', r, $any($event.target).checked)" /> {{ r }}</label>
+            }
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>Priorities <small class="muted">(none = any)</small></legend>
+          <div class="option-group">
+            @for (p of priorities; track p) {
+              <label class="checkbox"><input type="checkbox" [checked]="has('priorities', p)" (change)="toggle('priorities', p, $any($event.target).checked)" /> {{ p | humanize }}</label>
+            }
+          </div>
+        </fieldset>
+        <div class="grid-2">
+          <label class="field"><span>Min budget (inclusive)</span><input type="number" min="0" formControlName="minBudget" /></label>
+          <label class="field"><span>Max budget (exclusive)</span><input type="number" min="0" formControlName="maxBudget" /></label>
+        </div>
+        @if (form.hasError('budgetRange')) { <small class="error">Max budget must be greater than min budget</small> }
+        <label class="checkbox"><input type="checkbox" formControlName="active" /> Active</label>
+        @if (error()) { <p class="alert alert-error" role="alert">{{ error() }}</p> }
+        <div class="actions">
+          <button type="button" class="btn btn-ghost" (click)="close()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save rule' }}</button>
+        </div>
+      </form>
+    }
+
+    <form class="card form" [formGroup]="previewForm" (ngSubmit)="runPreview()" data-testid="rule-preview">
+      <h2>Try the rules</h2>
+      <div class="grid-2">
+        <label class="field">
+          <span>Type</span>
+          <select formControlName="typeCode">
+            @for (t of templates(); track t.code) { <option [value]="t.code">{{ t.name }}</option> }
+          </select>
+        </label>
+        <label class="field"><span>Budget</span><input type="number" min="0" formControlName="budget" /></label>
+        <label class="field">
+          <span>Region</span>
+          <select formControlName="region">@for (r of regions; track r) { <option [value]="r">{{ r }}</option> }</select>
+        </label>
+        <label class="field">
+          <span>Priority</span>
+          <select formControlName="priority">@for (p of priorities; track p) { <option [value]="p">{{ p | humanize }}</option> }</select>
+        </label>
+      </div>
+      <button type="submit" class="btn">Preview route</button>
+      @if (previewError()) { <p class="alert alert-error">{{ previewError() }}</p> }
+      @if (preview(); as steps) {
+        @if (steps.length === 0) {
+          <p class="alert alert-info">No rule matches: auto-approved.</p>
+        } @else {
+          <ol class="route">
+            @for (s of steps; track s.approverGroup + s.stepOrder) {
+              <li><span class="route-step">Step {{ s.stepOrder }}</span> <strong>{{ s.approverGroup }}</strong> <small class="muted">{{ s.ruleName }}</small></li>
+            }
+          </ol>
+        }
+      }
+    </form>
+  </div>
+</div>

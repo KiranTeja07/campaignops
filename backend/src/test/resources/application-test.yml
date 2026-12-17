@@ -1,0 +1,12 @@
+app:
+  outbox:
+    # Tests drive the relay explicitly (OutboxRelay#publishPending) for deterministic assertions.
+    relay-enabled: false
+  security:
+    jwt-secret: test-secret-test-secret-test-secret-0123456789
+
+logging:
+  level:
+    org.apache.kafka: WARN
+    kafka: WARN
+    state.change.logger: WARN

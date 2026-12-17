@@ -1,0 +1,173 @@
+<div class="page-head">
+  <div>
+    <a routerLink="/campaigns" class="back">‹ Campaigns</a>
+    <h1>{{ isEdit() ? 'Edit ' + (existing()?.reference ?? 'campaign') : 'New campaign request' }}</h1>
+    <p class="muted">Save a draft at any time. Submitting sends it to the approvers chosen by the routing rules.</p>
+  </div>
+</div>
+
+@if (loadError()) {
+  <p class="alert alert-error" role="alert">{{ loadError() }}</p>
+} @else {
+  <div class="two-col">
+    <form class="card form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h2>Campaign</h2>
+
+      <label class="field">
+        <span>Title *</span>
+        <input formControlName="title" maxlength="150" data-testid="title" />
+        @if (coreError('title', 'Title'); as e) { <small class="error">{{ e }}</small> }
+      </label>
+
+      <label class="field">
+        <span>Description</span>
+        <textarea formControlName="description" rows="3" maxlength="4000"></textarea>
+      </label>
+
+      <div class="grid-3">
+        <label class="field">
+          <span>Campaign type *</span>
+          <select formControlName="typeCode" data-testid="type">
+            @for (t of templates(); track t.code) {
+              <option [value]="t.code">{{ t.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="field">
+          <span>Region *</span>
+          <select formControlName="region">
+            @for (r of regions; track r) { <option [value]="r">{{ r }}</option> }
+          </select>
+        </label>
+        <label class="field">
+          <span>Priority *</span>
+          <select formControlName="priority">
+            @for (p of priorities; track p) { <option [value]="p">{{ p | humanize }}</option> }
+          </select>
+        </label>
+      </div>
+
+      <div class="grid-3">
+        <label class="field">
+          <span>Budget (USD) *</span>
+          <input type="number" formControlName="budget" min="0" step="100" data-testid="budget" />
+          @if (coreError('budget', 'Budget'); as e) { <small class="error">{{ e }}</small> }
+        </label>
+        <label class="field">
+          <span>Start date</span>
+          <input type="date" formControlName="startDate" />
+          @if (coreError('startDate', 'Start date'); as e) { <small class="error">{{ e }}</small> }
+        </label>
+        <label class="field">
+          <span>End date</span>
+          <input type="date" formControlName="endDate" />
+          @if (coreError('endDate', 'End date'); as e) { <small class="error">{{ e }}</small> }
+          @if (form.hasError('dateRange')) { <small class="error">End date must be on or after the start date</small> }
+        </label>
+      </div>
+
+      @if (fields().length) {
+        <h2>{{ templateName() }} details</h2>
+        <div formGroupName="details" class="dynamic-fields" data-testid="dynamic-fields">
+          @for (f of fields(); track f.key) {
+            <div class="field" [class.span-2]="f.type === 'TEXTAREA' || f.type === 'MULTISELECT'">
+              @switch (f.type) {
+                @case ('CHECKBOX') {
+                  <label class="checkbox">
+                    <input type="checkbox" [formControlName]="f.key" [attr.data-testid]="'field-' + f.key" />
+                    {{ f.label }}{{ f.required ? ' *' : '' }}
+                  </label>
+                }
+                @case ('MULTISELECT') {
+                  <span>{{ f.label }}{{ f.required ? ' *' : '' }}</span>
+                  <div class="option-group" [attr.data-testid]="'field-' + f.key">
+                    @for (o of f.options ?? []; track o) {
+                      <label class="checkbox">
+                        <input
+                          type="checkbox"
+                          [checked]="isSelected(f.key, o)"
+                          (change)="toggleOption(f.key, o, $any($event.target).checked)"
+                        />
+                        {{ o }}
+                      </label>
+                    }
+                  </div>
+                }
+                @default {
+                  <label [attr.for]="'f-' + f.key">{{ f.label }}{{ f.required ? ' *' : '' }}</label>
+                  @switch (f.type) {
+                    @case ('TEXTAREA') {
+                      <textarea [id]="'f-' + f.key" [formControlName]="f.key" rows="3" [placeholder]="f.placeholder ?? ''"></textarea>
+                    }
+                    @case ('SELECT') {
+                      <select [id]="'f-' + f.key" [formControlName]="f.key" [attr.data-testid]="'field-' + f.key">
+                        <option value="">Select…</option>
+                        @for (o of f.options ?? []; track o) { <option [value]="o">{{ o }}</option> }
+                      </select>
+                    }
+                    @case ('NUMBER') {
+                      <input [id]="'f-' + f.key" type="number" [formControlName]="f.key" [attr.min]="f.min" [attr.max]="f.max"
+                        [placeholder]="f.placeholder ?? ''" [attr.data-testid]="'field-' + f.key" />
+                    }
+                    @case ('DATE') {
+                      <input [id]="'f-' + f.key" type="date" [formControlName]="f.key" />
+                    }
+                    @case ('EMAIL') {
+                      <input [id]="'f-' + f.key" type="email" [formControlName]="f.key" [placeholder]="f.placeholder ?? ''" />
+                    }
+                    @default {
+                      <input [id]="'f-' + f.key" type="text" [formControlName]="f.key" [placeholder]="f.placeholder ?? ''"
+                        [attr.data-testid]="'field-' + f.key" />
+                    }
+                  }
+                }
+              }
+              @if (f.helpText) { <small class="muted">{{ f.helpText }}</small> }
+              @if (fieldError(f); as e) { <small class="error">{{ e }}</small> }
+            </div>
+          }
+        </div>
+      }
+
+      @if (error()) {
+        <div class="alert alert-error" role="alert">
+          {{ error() }}
+          @for (m of unmappedErrors(); track m) { <div>• {{ m }}</div> }
+        </div>
+      }
+
+      <div class="actions">
+        <a [routerLink]="existing() ? ['/campaigns', existing()!.id] : ['/campaigns']" class="btn btn-ghost">Cancel</a>
+        <button type="button" class="btn" (click)="saveDraft()" [disabled]="saving()" data-testid="save-draft">Save draft</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()" data-testid="submit">
+          {{ saving() ? 'Saving…' : 'Submit for approval' }}
+        </button>
+      </div>
+    </form>
+
+    <aside class="card routing" aria-live="polite">
+      <h2>Approval route</h2>
+      <p class="muted small">Calculated live from the active routing rules for this type, budget, region and priority.</p>
+      @if (route() === null) {
+        <p class="muted">Enter a type and budget to preview approvers.</p>
+      } @else if (routeGroups().length === 0) {
+        <p class="alert alert-info">No rule matches, so this request is <strong>approved automatically</strong> on submit.</p>
+      } @else {
+        <ol class="route" data-testid="route-preview">
+          @for (g of routeGroups(); track g.stepOrder) {
+            <li>
+              <span class="route-step">Step {{ g.stepOrder }}</span>
+              @for (s of g.steps; track s.approverGroup) {
+                <div class="route-group">
+                  <strong>{{ s.approverGroup }}</strong>
+                  <small class="muted">{{ s.ruleName }}</small>
+                </div>
+              }
+              @if (g.steps.length > 1) { <small class="muted">Parallel: all groups must approve</small> }
+            </li>
+          }
+        </ol>
+      }
+    </aside>
+  </div>
+}
